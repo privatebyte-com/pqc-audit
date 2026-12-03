@@ -6,7 +6,7 @@
 
 set -uo pipefail
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 HOST=""
 SSH_PORT="22"
 TLS_PORT="443"
@@ -16,7 +16,7 @@ SKIP_LOCAL=0
 
 usage() {
   cat <<'EOF'
-pqc-audit v1.1.0 - Audit OpenSSH, TLS 1.3, and WireGuard for post-quantum readiness
+pqc-audit v1.1.1 - Audit OpenSSH, TLS 1.3, and WireGuard for post-quantum readiness
 
 Usage:
   ./pqc-audit.sh [options]
@@ -86,25 +86,34 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# Sanitize --host (strip accidental scheme/path) and validate ports
+# Sanitize --host (strip accidental scheme/path) and validate host & ports
 if [ -n "$HOST" ]; then
   HOST="${HOST#https://}"
   HOST="${HOST#http://}"
   HOST="${HOST%%/*}"
   HOST="${HOST#[}"
   HOST="${HOST%]}"
-  if [ -z "$HOST" ]; then
-    printf 'Error: --host cannot be empty\n' >&2
-    exit 2
-  fi
+  case "$HOST" in
+    ''|*[!a-zA-Z0-9._:-]*)
+      printf 'Error: invalid --host value: %s\n' "$HOST" >&2
+      exit 2
+      ;;
+  esac
 fi
 
-case "$SSH_PORT" in
-  ''|*[!0-9]*) printf 'Error: --ssh-port must be numeric\n' >&2; exit 2 ;;
-esac
-case "$TLS_PORT" in
-  ''|*[!0-9]*) printf 'Error: --tls-port must be numeric\n' >&2; exit 2 ;;
-esac
+validate_port() {
+  local flag="$1" val="$2"
+  case "$val" in
+    ''|*[!0-9]*) printf 'Error: %s must be numeric (1-65535)\n' "$flag" >&2; exit 2 ;;
+  esac
+  if [ "$val" -lt 1 ] || [ "$val" -gt 65535 ]; then
+    printf 'Error: %s must be between 1 and 65535\n' "$flag" >&2
+    exit 2
+  fi
+}
+
+validate_port "--ssh-port" "$SSH_PORT"
+validate_port "--tls-port" "$TLS_PORT"
 
 # Portable timeout wrapper (GNU timeout / macOS gtimeout if available)
 TIMEOUT_BIN=""
@@ -227,6 +236,13 @@ check_ssh_local() {
   log_res "$SSH_STATUS" "OpenSSH PQ KEX" "$SSH_DETAIL"
 }
 
+is_ip_literal() {
+  case "$1" in
+    *:*) return 0 ;;
+  esac
+  printf '%s\n' "$1" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+}
+
 check_ssh_remote() {
   if ! command -v ssh >/dev/null 2>&1; then
     SSH_STATUS="SKIP"
@@ -235,10 +251,20 @@ check_ssh_remote() {
     return
   fi
 
+  local local_kex
+  local_kex="$(ssh -Q kex 2>/dev/null || true)"
+  if ! printf '%s\n' "$local_kex" | grep -qE "mlkem768x25519-sha256|sntrup761x25519-sha512"; then
+    SSH_STATUS="WARN"
+    SSH_DETAIL="local ssh client lacks PQ KEX support (upgrade OpenSSH to probe remote PQ)"
+    log_res "$SSH_STATUS" "Remote SSH PQ KEX" "$SSH_DETAIL"
+    return
+  fi
+
   local out kex_alg
-  out="$(run_with_timeout 8 ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o PreferredAuthentications=none \
-    -p "$SSH_PORT" "probe@${HOST}" 2>&1 || true)"
+  out="$(run_with_timeout 8 ssh -F /dev/null -vv -o BatchMode=yes -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -o IdentityFile=/dev/null \
+    -o ConnectTimeout=5 -o PreferredAuthentications=none \
+    -p "$SSH_PORT" -- "probe@${HOST}" 2>&1 || true)"
   kex_alg="$(printf '%s\n' "$out" | grep -i "kex: algorithm:" | head -n 1 | sed 's/.*kex: algorithm:[[:space:]]*//')"
 
   if [ -z "$kex_alg" ]; then
@@ -268,8 +294,13 @@ check_tls() {
   if [ -n "$HOST" ]; then
     local connect_addr probe grp
     connect_addr="$(format_connect_host "$HOST"):${TLS_PORT}"
-    probe="$(run_with_timeout 8 openssl s_client -connect "$connect_addr" -servername "$HOST" \
-      -groups "X25519MLKEM768:SecP256r1MLKEM768:X25519" </dev/null 2>&1 || true)"
+    if is_ip_literal "$HOST"; then
+      probe="$(run_with_timeout 8 openssl s_client -connect "$connect_addr" \
+        -groups "X25519MLKEM768:SecP256r1MLKEM768:X25519" </dev/null 2>&1 || true)"
+    else
+      probe="$(run_with_timeout 8 openssl s_client -connect "$connect_addr" -servername "$HOST" \
+        -groups "X25519MLKEM768:SecP256r1MLKEM768:X25519" </dev/null 2>&1 || true)"
+    fi
 
     if printf '%s\n' "$probe" | grep -qiE "unknown group|invalid group|Error setting groups"; then
       TLS_STATUS="WARN"
