@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# pqc-audit - 5-second post-quantum readiness audit for Linux/macOS servers
-# Checks OpenSSH hybrid PQ KEX, TLS 1.3 X25519MLKEM768, and WireGuard PresharedKeys.
+# pqc-audit - 5-second post-quantum readiness audit for Linux and macOS servers
+# Audits OpenSSH hybrid PQ KEX, TLS 1.3 X25519MLKEM768, and WireGuard 256-bit PresharedKeys.
+# Read-only by design: never modifies system files.
 # License: MIT (https://github.com/privatebyte-com/pqc-audit)
 
-set -u
+set -uo pipefail
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 HOST=""
 SSH_PORT="22"
 TLS_PORT="443"
@@ -15,38 +16,113 @@ SKIP_LOCAL=0
 
 usage() {
   cat <<'EOF'
-pqc-audit v1.0.0 - Audit OpenSSH, TLS 1.3, and WireGuard for post-quantum readiness
+pqc-audit v1.1.0 - Audit OpenSSH, TLS 1.3, and WireGuard for post-quantum readiness
 
 Usage:
   ./pqc-audit.sh [options]
 
 Options:
-  --host <host>        Audit a remote host's SSH and TLS 1.3 endpoints (skips local WireGuard unless local)
-  --ssh-port <port>    SSH port for remote check (default: 22)
-  --tls-port <port>    TLS port for remote check (default: 443)
+  --host <host>        Probe a remote host's live SSH and TLS 1.3 handshakes
+  --ssh-port <port>    SSH port for remote probe (default: 22)
+  --tls-port <port>    TLS port for remote probe (default: 443)
   --print-fix          Print drop-in hardening configs for any failing checks
-  --json               Output machine-readable JSON summary
+  --json               Output machine-readable JSON summary (CI / Ansible)
   -h, --help           Show this help message
   -v, --version        Show version
 
 Exit codes:
-  0  All checked controls are post-quantum hardened
+  0  All checked controls are post-quantum hardened (or skipped/warned only)
   1  One or more checked controls use classical-only key exchange (HNDL exposure)
+  2  Invalid CLI usage
 EOF
+}
+
+require_arg() {
+  if [ -z "${2:-}" ] || [ "${2#-}" != "$2" ]; then
+    printf 'Error: %s requires a value\n' "$1" >&2
+    exit 2
+  fi
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --host) HOST="${2:-}"; SKIP_LOCAL=1; shift 2 ;;
-    --ssh-port) SSH_PORT="${2:-22}"; shift 2 ;;
-    --tls-port) TLS_PORT="${2:-443}"; shift 2 ;;
-    --print-fix) PRINT_FIX=1; shift ;;
-    --json) JSON_OUT=1; shift ;;
-    -h|--help) usage; exit 0 ;;
-    -v|--version) echo "pqc-audit $VERSION"; exit 0 ;;
-    *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    --host)
+      require_arg "$1" "${2:-}"
+      HOST="$2"
+      SKIP_LOCAL=1
+      shift 2
+      ;;
+    --ssh-port)
+      require_arg "$1" "${2:-}"
+      SSH_PORT="$2"
+      shift 2
+      ;;
+    --tls-port)
+      require_arg "$1" "${2:-}"
+      TLS_PORT="$2"
+      shift 2
+      ;;
+    --print-fix)
+      PRINT_FIX=1
+      shift
+      ;;
+    --json)
+      JSON_OUT=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -v|--version)
+      printf 'pqc-audit %s\n' "$VERSION"
+      exit 0
+      ;;
+    *)
+      printf 'Unknown option: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
 done
+
+# Sanitize --host (strip accidental scheme/path) and validate ports
+if [ -n "$HOST" ]; then
+  HOST="${HOST#https://}"
+  HOST="${HOST#http://}"
+  HOST="${HOST%%/*}"
+  HOST="${HOST#[}"
+  HOST="${HOST%]}"
+  if [ -z "$HOST" ]; then
+    printf 'Error: --host cannot be empty\n' >&2
+    exit 2
+  fi
+fi
+
+case "$SSH_PORT" in
+  ''|*[!0-9]*) printf 'Error: --ssh-port must be numeric\n' >&2; exit 2 ;;
+esac
+case "$TLS_PORT" in
+  ''|*[!0-9]*) printf 'Error: --tls-port must be numeric\n' >&2; exit 2 ;;
+esac
+
+# Portable timeout wrapper (GNU timeout / macOS gtimeout if available)
+TIMEOUT_BIN=""
+if command -v timeout >/dev/null 2>&1; then
+  TIMEOUT_BIN="timeout"
+elif command -v gtimeout >/dev/null 2>&1; then
+  TIMEOUT_BIN="gtimeout"
+fi
+
+run_with_timeout() {
+  local secs="$1"
+  shift
+  if [ -n "$TIMEOUT_BIN" ]; then
+    "$TIMEOUT_BIN" "$secs" "$@"
+  else
+    "$@"
+  fi
+}
 
 # Color setup (auto-disabled if non-TTY, --json, or NO_COLOR set)
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "$JSON_OUT" -eq 0 ]; then
@@ -87,12 +163,19 @@ log_res() {
       FAIL) badge="${C_RED}[FAIL]${C_RESET}" ;;
       SKIP) badge="${C_DIM}[SKIP]${C_RESET}" ;;
     esac
-    printf "  %b %-22s %s\n" "$badge" "$label" "$detail"
+    printf '  %b %-22s %s\n' "$badge" "$label" "$detail"
   fi
 }
 
 json_escape() {
-  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' '
+  printf '%s' "$1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+format_connect_host() {
+  case "$1" in
+    *:*) printf '[%s]' "$1" ;;
+    *) printf '%s' "$1" ;;
+  esac
 }
 
 check_ssh_local() {
@@ -107,23 +190,36 @@ check_ssh_local() {
   ver="$(ssh -V 2>&1 | head -n 1)"
   kex_list="$(ssh -Q kex 2>/dev/null || true)"
 
-  if echo "$kex_list" | grep -q "mlkem768x25519-sha256"; then
-    if command -v sshd >/dev/null 2>&1 && sshd -T >/dev/null 2>&1; then
-      cfg_kex="$(sshd -T 2>/dev/null | awk '/^kexalgorithms /{print $2; exit}')"
-      if echo "$cfg_kex" | grep -qE "mlkem768x25519-sha256|sntrup761x25519-sha512"; then
+  # Prefer auditing active sshd configuration when sshd is installed
+  if command -v sshd >/dev/null 2>&1; then
+    if cfg_kex="$(sshd -T 2>/dev/null | awk '/^kexalgorithms /{print $2; exit}')" && [ -n "$cfg_kex" ]; then
+      if printf '%s\n' "$cfg_kex" | grep -q "mlkem768x25519-sha256"; then
         SSH_STATUS="PASS"
-        SSH_DETAIL="sshd active KEX includes ML-KEM-768 / sntrup761 ($ver)"
+        SSH_DETAIL="sshd active KexAlgorithms includes mlkem768x25519-sha256 ($ver)"
+      elif printf '%s\n' "$cfg_kex" | grep -q "sntrup761x25519-sha512"; then
+        SSH_STATUS="PASS"
+        SSH_DETAIL="sshd active KexAlgorithms includes sntrup761x25519-sha512 ($ver; upgrade to OpenSSH 9.9+ for NIST ML-KEM-768)"
       else
         SSH_STATUS="FAIL"
-        SSH_DETAIL="sshd supports ML-KEM-768 but KexAlgorithms excludes it ($ver)"
+        SSH_DETAIL="sshd active KexAlgorithms is classical-only ($ver)"
       fi
-    else
-      SSH_STATUS="PASS"
-      SSH_DETAIL="client supports mlkem768x25519-sha256 ($ver)"
+      log_res "$SSH_STATUS" "OpenSSH Server PQ" "$SSH_DETAIL"
+      return
     fi
-  elif echo "$kex_list" | grep -q "sntrup761x25519-sha512"; then
+  fi
+
+  # Fallback: client capabilities (and note if sshd exists but needs root to inspect)
+  local sudo_note=""
+  if command -v sshd >/dev/null 2>&1 && [ "$(id -u)" -ne 0 ]; then
+    sudo_note="; run with sudo to inspect sshd_config"
+  fi
+
+  if printf '%s\n' "$kex_list" | grep -q "mlkem768x25519-sha256"; then
     SSH_STATUS="PASS"
-    SSH_DETAIL="supports sntrup761x25519-sha512 hybrid PQ ($ver; upgrade to OpenSSH 9.9+ for NIST ML-KEM-768)"
+    SSH_DETAIL="client supports mlkem768x25519-sha256 ($ver${sudo_note})"
+  elif printf '%s\n' "$kex_list" | grep -q "sntrup761x25519-sha512"; then
+    SSH_STATUS="PASS"
+    SSH_DETAIL="client supports sntrup761x25519-sha512 ($ver${sudo_note})"
   else
     SSH_STATUS="FAIL"
     SSH_DETAIL="no post-quantum KEX in ssh -Q kex ($ver)"
@@ -140,14 +236,15 @@ check_ssh_remote() {
   fi
 
   local out kex_alg
-  out="$(ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -o ConnectTimeout=5 -o PreferredAuthentications=none -p "$SSH_PORT" "probe@${HOST}" 2>&1 || true)"
-  kex_alg="$(echo "$out" | grep -i "kex: algorithm:" | head -n 1 | sed 's/.*kex: algorithm:[[:space:]]*//')"
+  out="$(run_with_timeout 8 ssh -vv -o BatchMode=yes -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o PreferredAuthentications=none \
+    -p "$SSH_PORT" "probe@${HOST}" 2>&1 || true)"
+  kex_alg="$(printf '%s\n' "$out" | grep -i "kex: algorithm:" | head -n 1 | sed 's/.*kex: algorithm:[[:space:]]*//')"
 
   if [ -z "$kex_alg" ]; then
     SSH_STATUS="WARN"
     SSH_DETAIL="could not negotiate SSH on ${HOST}:${SSH_PORT} (port closed or filtered)"
-  elif echo "$kex_alg" | grep -qiE "mlkem768|sntrup761"; then
+  elif printf '%s\n' "$kex_alg" | grep -qiE "mlkem768|sntrup761"; then
     SSH_STATUS="PASS"
     SSH_DETAIL="negotiated ${kex_alg} on ${HOST}:${SSH_PORT}"
   else
@@ -169,16 +266,17 @@ check_tls() {
   ossl_ver="$(openssl version 2>/dev/null | head -n 1)"
 
   if [ -n "$HOST" ]; then
-    local probe grp
-    probe="$(openssl s_client -connect "${HOST}:${TLS_PORT}" -servername "$HOST" \
+    local connect_addr probe grp
+    connect_addr="$(format_connect_host "$HOST"):${TLS_PORT}"
+    probe="$(run_with_timeout 8 openssl s_client -connect "$connect_addr" -servername "$HOST" \
       -groups "X25519MLKEM768:SecP256r1MLKEM768:X25519" </dev/null 2>&1 || true)"
 
-    if echo "$probe" | grep -qiE "unknown group|invalid group|Error setting groups"; then
+    if printf '%s\n' "$probe" | grep -qiE "unknown group|invalid group|Error setting groups"; then
       TLS_STATUS="WARN"
       TLS_DETAIL="local $ossl_ver lacks X25519MLKEM768 support (need OpenSSL 3.5+ to probe remote TLS PQ)"
     else
-      grp="$(echo "$probe" | grep -iE "Server Temp Key:|Peer Temp Key:|Negotiated TLS1.3 group:" | head -n 1 | sed 's/^[[:space:]]*//')"
-      if echo "$grp" | grep -qiE "MLKEM|X25519MLKEM768|Kyber"; then
+      grp="$(printf '%s\n' "$probe" | grep -iE "Server Temp Key:|Peer Temp Key:|Negotiated TLS1\.3 group:" | head -n 1 | sed 's/^[[:space:]]*//')"
+      if printf '%s\n' "$grp" | grep -qiE "MLKEM|X25519MLKEM768|Kyber"; then
         TLS_STATUS="PASS"
         TLS_DETAIL="${grp} on ${HOST}:${TLS_PORT}"
       elif [ -n "$grp" ]; then
@@ -216,11 +314,15 @@ check_wireguard_local() {
     return
   fi
 
-  local out total_peers no_psk
+  local out total_peers no_psk rp_note=""
+  if command -v pgrep >/dev/null 2>&1 && pgrep -x rosenpass >/dev/null 2>&1; then
+    rp_note=" (Rosenpass active)"
+  fi
+
   out="$(wg show all preshared-keys 2>&1 || true)"
-  if echo "$out" | grep -qi "Operation not permitted\|Permission denied"; then
+  if printf '%s\n' "$out" | grep -qiE "Operation not permitted|Permission denied"; then
     WG_STATUS="WARN"
-    WG_DETAIL="run with sudo to inspect active WireGuard peer preshared-keys"
+    WG_DETAIL="run with sudo to inspect active WireGuard peer preshared-keys${rp_note}"
     log_res "$WG_STATUS" "WireGuard 256-bit PSK" "$WG_DETAIL"
     return
   fi
@@ -232,28 +334,28 @@ check_wireguard_local() {
     return
   fi
 
-  total_peers="$(echo "$out" | awk 'NF>=3 {c++} END {print c+0}')"
-  no_psk="$(echo "$out" | awk 'NF>=3 && $3=="(none)" {c++} END {print c+0}')"
+  total_peers="$(printf '%s\n' "$out" | awk 'NF>=3 {c++} END {print c+0}')"
+  no_psk="$(printf '%s\n' "$out" | awk 'NF>=3 && $3=="(none)" {c++} END {print c+0}')"
 
   if [ "$total_peers" -eq 0 ]; then
     WG_STATUS="SKIP"
     WG_DETAIL="active WireGuard interface has 0 peers"
   elif [ "$no_psk" -gt 0 ]; then
     WG_STATUS="FAIL"
-    WG_DETAIL="${no_psk}/${total_peers} WireGuard peer(s) have NO PresharedKey (vulnerable to HNDL)"
+    WG_DETAIL="${no_psk}/${total_peers} WireGuard peer(s) have NO PresharedKey (vulnerable to HNDL)${rp_note}"
   else
     WG_STATUS="PASS"
-    WG_DETAIL="all ${total_peers}/${total_peers} WireGuard peer(s) enforce a 256-bit PresharedKey"
+    WG_DETAIL="all ${total_peers}/${total_peers} WireGuard peer(s) enforce a 256-bit PresharedKey${rp_note}"
   fi
   log_res "$WG_STATUS" "WireGuard 256-bit PSK" "$WG_DETAIL"
 }
 
 if [ "$JSON_OUT" -eq 0 ]; then
-  printf "%b\n" "${C_BOLD}${C_CYAN}pqc-audit v${VERSION}${C_RESET} ${C_DIM}(Post-Quantum Readiness Audit)${C_RESET}"
+  printf '%b\n' "${C_BOLD}${C_CYAN}pqc-audit v${VERSION}${C_RESET} ${C_DIM}(Post-Quantum Readiness Audit)${C_RESET}"
   if [ -n "$HOST" ]; then
-    printf "Target: %s (SSH:%s, TLS:%s)\n\n" "$HOST" "$SSH_PORT" "$TLS_PORT"
+    printf 'Target: %s (SSH:%s, TLS:%s)\n\n' "$HOST" "$SSH_PORT" "$TLS_PORT"
   else
-    printf "Target: local host (%s)\n\n" "$(hostname 2>/dev/null || echo localhost)"
+    printf 'Target: local host (%s)\n\n' "$(hostname 2>/dev/null || printf 'localhost')"
   fi
 fi
 
@@ -274,13 +376,13 @@ if [ "$JSON_OUT" -eq 1 ]; then
     "$TLS_STATUS" "$(json_escape "$TLS_DETAIL")" \
     "$WG_STATUS" "$(json_escape "$WG_DETAIL")"
 else
-  printf "\nSummary: %b%d passed%b, %b%d warnings%b, %b%d failed%b\n" \
+  printf '\nSummary: %b%d passed%b, %b%d warnings%b, %b%d failed%b\n' \
     "$C_GREEN" "$PASS_COUNT" "$C_RESET" \
     "$C_YELLOW" "$WARN_COUNT" "$C_RESET" \
     "$C_RED" "$FAIL_COUNT" "$C_RESET"
 
   if [ "$PRINT_FIX" -eq 1 ] && [ "$FAIL_COUNT" -gt 0 ]; then
-    printf "\n%b--- Recommended Remediation Snippets ---%b\n" "$C_BOLD" "$C_RESET"
+    printf '\n%b--- Recommended Remediation Snippets ---%b\n' "$C_BOLD" "$C_RESET"
     if [ "$SSH_STATUS" = "FAIL" ]; then
       cat <<'EOF'
 

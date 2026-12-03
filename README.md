@@ -1,16 +1,49 @@
-# pqc-audit
+<p align="center">
+  <img src="assets/banner.svg" alt="pqc-audit - 5-second post-quantum readiness audit for Linux and macOS" width="100%" />
+</p>
 
-A zero-dependency, single-file Bash script that audits any Linux/macOS server or remote host in 5 seconds for **post-quantum key exchange readiness** across:
+<p align="center">
+  <a href="https://github.com/privatebyte-com/pqc-audit/actions/workflows/ci.yml"><img src="https://github.com/privatebyte-com/pqc-audit/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/bash-3.2%2B-38bdf8.svg" alt="Bash 3.2+" />
+  <img src="https://img.shields.io/badge/dependencies-zero-64748b.svg" alt="Zero Dependencies" />
+</p>
 
-1. **OpenSSH** (`mlkem768x25519-sha256` and `sntrup761x25519-sha512@openssh.com`)
-2. **TLS 1.3** (`X25519MLKEM768` / `SecP256r1MLKEM768` hybrid ML-KEM groups)
-3. **WireGuard** (detects active peers missing a 256-bit `PresharedKey`, exposing tunnels to harvest-now, decrypt-later capture)
+<p align="center">
+  A single-file, read-only Bash CLI that audits any Linux/macOS server or remote host in 5 seconds for <strong>harvest-now, decrypt-later (HNDL)</strong> exposure across <strong>OpenSSH</strong>, <strong>TLS 1.3</strong>, and <strong>WireGuard</strong>.
+</p>
 
-Built in response to the December 2, 2026 NSA/CISA post-quantum acceleration advisory and Jason Donenfeld's WireGuard v2 mailing list update.
+---
+
+## Preview
+
+<p align="center">
+  <img src="assets/terminal-demo.svg" alt="pqc-audit terminal output preview" width="100%" />
+</p>
+
+## Why this exists
+
+Following the **December 2, 2026 NSA/CISA/ONCD post-quantum advisory** and **Jason Donenfeld's WireGuard v2 mailing list update**, operators needed one fast, auditable check instead of stitching together verbose `ssh -vv`, `openssl s_client`, and `wg show` commands across fleets.
+
+- **Read-only by design:** Never edits `/etc/ssh`, `/etc/nginx`, or `/etc/wireguard`.
+- **Zero dependencies:** Pure Bash 3.2+ using standard `ssh`, `openssl`, and `wg`.
+- **CI/Ansible ready:** Structured `--json` output and deterministic exit codes (`0` pass, `1` HNDL exposure found, `2` usage error).
+
+## What it checks
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="Three HNDL surfaces audited by pqc-audit" width="100%" />
+</p>
+
+| Layer | Local Audit (`sudo ./pqc-audit.sh`) | Remote Audit (`--host example.com`) | Pass Criteria |
+| :--- | :--- | :--- | :--- |
+| **OpenSSH** | Active `sshd -T` `kexalgorithms` (or client `ssh -Q kex`) | Live `ssh -vv` negotiation | `mlkem768x25519-sha256` or `sntrup761x25519-sha512` |
+| **TLS 1.3** | Local `openssl list -kem-algorithms` | Live `openssl s_client -groups X25519MLKEM768` | NIST `ML-KEM-768` / `X25519MLKEM768` |
+| **WireGuard** | `wg show all preshared-keys` + `rosenpass` detection | Skipped (local-only) | `0` peers with `(none)` PSK |
 
 ## Quick Start
 
-Run locally on a Linux VPS or workstation (read-only; never modifies files):
+### 1. Audit a local Linux server (recommended with `sudo` to inspect `sshd` and `wg`)
 
 ```bash
 git clone https://github.com/privatebyte-com/pqc-audit.git
@@ -19,52 +52,58 @@ chmod +x pqc-audit.sh
 sudo ./pqc-audit.sh --print-fix
 ```
 
-Audit any remote server's SSH and HTTPS endpoints:
+### 2. Probe any remote domain or VPS
 
 ```bash
-./pqc-audit.sh --host example.com --print-fix
+./pqc-audit.sh --host cloudflare.com
+./pqc-audit.sh --host vps.example.com --ssh-port 2222 --tls-port 443 --print-fix
 ```
 
-Machine-readable JSON for CI/CD or Ansible:
+### 3. Machine-readable JSON for CI/CD or Ansible
 
 ```bash
-./pqc-audit.sh --host example.com --json
+./pqc-audit.sh --host cloudflare.com --json
 ```
 
-## Example Output
-
-```text
-pqc-audit v1.0.0 (Post-Quantum Readiness Audit)
-Target: local host (ubuntu-vps)
-
-  [PASS] OpenSSH PQ KEX         sshd active KEX includes ML-KEM-768 / sntrup761 (OpenSSH_10.0p2)
-  [FAIL] TLS 1.3 Hybrid PQ      local OpenSSL 3.0.13 lacks native ML-KEM-768 (upgrade to OpenSSL 3.5+ or terminate TLS with Caddy / Go 1.24+)
-  [FAIL] WireGuard 256-bit PSK  2/2 WireGuard peer(s) have NO PresharedKey (vulnerable to HNDL)
-
-Summary: 1 passed, 0 warnings, 2 failed
+```json
+{
+  "version": "1.1.0",
+  "target": "cloudflare.com",
+  "pass": 1,
+  "warn": 1,
+  "fail": 0,
+  "checks": {
+    "ssh": { "status": "WARN", "detail": "could not negotiate SSH on cloudflare.com:22 (port closed or filtered)" },
+    "tls": { "status": "PASS", "detail": "Negotiated TLS1.3 group: X25519MLKEM768 on cloudflare.com:443" },
+    "wireguard": { "status": "SKIP", "detail": "remote --host mode (run locally on the VPN node to inspect WireGuard peers)" }
+  }
+}
 ```
 
-## Exit Codes
+## CLI Flags
 
-- `0`: All checked controls negotiate hybrid post-quantum key exchange or enforce a 256-bit WireGuard `PresharedKey`.
-- `1`: One or more checked controls use classical-only key exchange (vulnerable to harvest-now, decrypt-later attacks).
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--host <host>` | *(local)* | Probe a remote server's live SSH and TLS 1.3 handshakes |
+| `--ssh-port <port>` | `22` | SSH port for remote `--host` probe |
+| `--tls-port <port>` | `443` | TLS port for remote `--host` probe |
+| `--print-fix` | off | Print drop-in hardening snippets for failing checks |
+| `--json` | off | Emit single-line JSON summary (disables ANSI colors) |
+| `-v`, `--version` | | Print version |
+| `-h`, `--help` | | Print usage help |
 
-## Flags
+## Limitations & Non-Goals
 
-| Flag | Description |
-| :--- | :--- |
-| `--host <host>` | Probe a remote server's live SSH and TLS 1.3 handshake |
-| `--ssh-port <port>` | Custom SSH port (default: `22`) |
-| `--tls-port <port>` | Custom TLS port (default: `443`) |
-| `--print-fix` | Print copy-paste remediation snippets for any failing checks |
-| `--json` | Output structured JSON summary |
+- **Remote TLS PQ probing requires OpenSSL 3.5+ locally:** If your local workstation runs OpenSSL 3.0/3.2 (which does not know `X25519MLKEM768`), `pqc-audit` reports `WARN` rather than a false `FAIL`.
+- **Key exchange focus (HNDL):** This tool audits **confidentiality key exchange** (the immediate harvest-now, decrypt-later threat), not post-quantum certificate signatures (`ML-DSA`), which are still rolling out across public CAs.
+- **No automatic mutations:** Even with `--print-fix`, `pqc-audit` only prints commands for you to review and apply.
 
 ## Related Resources
 
-- Browser-native WireGuard 256-bit PSK generator & CNSA 2.0 scorecard: [privatebyte.com/post-quantum-checker](https://privatebyte.com/post-quantum-checker)
+- Browser-native WireGuard 256-bit PSK generator & hardening workbench: [privatebyte.com/post-quantum-checker](https://privatebyte.com/post-quantum-checker)
 - WireGuard v2 & immediate PSK / Rosenpass hardening guide: [privatebyte.com/blog/wireguard-v2-post-quantum](https://privatebyte.com/blog/wireguard-v2-post-quantum)
 - OpenSSH `mlkem768` & Nginx `X25519MLKEM768` VPS migration guide: [privatebyte.com/blog/post-quantum-ssh-tls-vps-guide](https://privatebyte.com/blog/post-quantum-ssh-tls-vps-guide)
 
 ---
 
-Maintained by [PrivateByte](https://privatebyte.com) · Licensed under MIT.
+Maintained by [PrivateByte](https://privatebyte.com) · [Security Policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · Licensed under [MIT](LICENSE).

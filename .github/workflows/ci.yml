@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bash syntax check
+        run: |
+          bash -n pqc-audit.sh
+          bash -n tests/smoke.sh
+
+      - name: ShellCheck
+        if: runner.os == 'Linux'
+        run: shellcheck -S warning pqc-audit.sh tests/smoke.sh
+
+      - name: Run smoke tests
+        run: bash tests/smoke.sh
