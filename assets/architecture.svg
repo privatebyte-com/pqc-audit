@@ -1,30 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 280" width="1000" height="280" role="img" aria-label="pqc-audit architecture diagram">
-  <rect width="1000" height="280" rx="14" fill="#0b0d10"/>
-  <rect x="1" y="1" width="998" height="278" rx="13" fill="none" stroke="#ffffff" stroke-opacity="0.1"/>
-  <text x="500" y="38" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12" letter-spacing="1.5">THREE HARVEST-NOW, DECRYPT-LATER (HNDL) SURFACES AUDITED</text>
-  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
-    <rect x="32" y="64" width="296" height="184" rx="12" fill="#11151b" stroke="#22c55e" stroke-opacity="0.35"/>
-    <text x="54" y="96" fill="#4ade80" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12" font-weight="700">01 / ADMIN PLANE</text>
-    <text x="54" y="124" fill="#f8fafc" font-size="20" font-weight="700">OpenSSH KEX</text>
-    <text x="54" y="152" fill="#94a3b8" font-size="13">Checks active sshd_config or</text>
-    <text x="54" y="170" fill="#94a3b8" font-size="13">remote ssh -vv negotiation for:</text>
-    <rect x="54" y="188" width="252" height="38" rx="7" fill="#090a0d" stroke="#ffffff" stroke-opacity="0.08"/>
-    <text x="66" y="212" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">mlkem768x25519-sha256</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 284" width="1000" height="284" role="img" aria-label="pqc-audit architecture diagram">
+  <rect width="1000" height="284" rx="12" fill="#090a0b"/>
+  <rect x="1" y="1" width="998" height="282" rx="11" fill="none" stroke="#2b2d30"/>
+  <text x="500" y="38" text-anchor="middle" fill="#a1a4a9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11.5" letter-spacing="1.6">THREE HARVEST-NOW, DECRYPT-LATER (HNDL) SURFACES AUDITED</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif">
+    <rect x="32" y="64" width="296" height="188" rx="10" fill="#111214" stroke="#2b2d30"/>
+    <text x="54" y="96" fill="#a1a4a9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" letter-spacing="1.2">01 / ADMIN PLANE</text>
+    <text x="54" y="126" fill="#f6f7f9" font-size="20" font-weight="500" letter-spacing="-0.4">OpenSSH KEX</text>
+    <text x="54" y="154" fill="#a1a4a9" font-size="13">Checks active sshd_config or</text>
+    <text x="54" y="172" fill="#a1a4a9" font-size="13">remote ssh -vv negotiation for:</text>
+    <rect x="54" y="192" width="252" height="38" rx="7" fill="#090a0b" stroke="#2b2d30"/>
+    <text x="68" y="215" fill="#eeeff0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">mlkem768x25519-sha256</text>
 
-    <rect x="352" y="64" width="296" height="184" rx="12" fill="#11151b" stroke="#38bdf8" stroke-opacity="0.35"/>
-    <text x="374" y="96" fill="#38bdf8" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12" font-weight="700">02 / WEB &amp; API EDGE</text>
-    <text x="374" y="124" fill="#f8fafc" font-size="20" font-weight="700">TLS 1.3 Hybrid PQ</text>
-    <text x="374" y="152" fill="#94a3b8" font-size="13">Checks OpenSSL 3.5+ ML-KEM</text>
-    <text x="374" y="170" fill="#94a3b8" font-size="13">or probes port 443 live for:</text>
-    <rect x="374" y="188" width="252" height="38" rx="7" fill="#090a0d" stroke="#ffffff" stroke-opacity="0.08"/>
-    <text x="386" y="212" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">X25519MLKEM768</text>
+    <rect x="352" y="64" width="296" height="188" rx="10" fill="#111214" stroke="#2b2d30"/>
+    <text x="374" y="96" fill="#a1a4a9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" letter-spacing="1.2">02 / WEB &amp; API EDGE</text>
+    <text x="374" y="126" fill="#f6f7f9" font-size="20" font-weight="500" letter-spacing="-0.4">TLS 1.3 Hybrid PQ</text>
+    <text x="374" y="154" fill="#a1a4a9" font-size="13">Checks OpenSSL 3.5+ ML-KEM</text>
+    <text x="374" y="172" fill="#a1a4a9" font-size="13">or probes port 443 live for:</text>
+    <rect x="374" y="192" width="252" height="38" rx="7" fill="#090a0b" stroke="#2b2d30"/>
+    <text x="388" y="215" fill="#eeeff0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">X25519MLKEM768</text>
 
-    <rect x="672" y="64" width="296" height="184" rx="12" fill="#11151b" stroke="#a78bfa" stroke-opacity="0.35"/>
-    <text x="694" y="96" fill="#c4b5fd" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12" font-weight="700">03 / VPN TUNNELS</text>
-    <text x="694" y="124" fill="#f8fafc" font-size="20" font-weight="700">WireGuard PSK</text>
-    <text x="694" y="152" fill="#94a3b8" font-size="13">Audits wg show preshared-keys</text>
-    <text x="694" y="170" fill="#94a3b8" font-size="13">and Rosenpass daemon for:</text>
-    <rect x="694" y="188" width="252" height="38" rx="7" fill="#090a0d" stroke="#ffffff" stroke-opacity="0.08"/>
-    <text x="706" y="212" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">256-bit PresharedKey</text>
+    <rect x="672" y="64" width="296" height="188" rx="10" fill="#111214" stroke="#2b2d30"/>
+    <text x="694" y="96" fill="#a1a4a9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" letter-spacing="1.2">03 / VPN TUNNELS</text>
+    <text x="694" y="126" fill="#f6f7f9" font-size="20" font-weight="500" letter-spacing="-0.4">WireGuard PSK</text>
+    <text x="694" y="154" fill="#a1a4a9" font-size="13">Audits wg show preshared-keys</text>
+    <text x="694" y="172" fill="#a1a4a9" font-size="13">and Rosenpass daemon for:</text>
+    <rect x="694" y="192" width="252" height="38" rx="7" fill="#090a0b" stroke="#2b2d30"/>
+    <text x="708" y="215" fill="#eeeff0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">256-bit PresharedKey</text>
   </g>
 </svg>

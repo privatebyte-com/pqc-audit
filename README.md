@@ -4,9 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/privatebyte-com/pqc-audit/actions/workflows/ci.yml"><img src="https://github.com/privatebyte-com/pqc-audit/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e.svg" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/bash-3.2%2B-38bdf8.svg" alt="Bash 3.2+" />
-  <img src="https://img.shields.io/badge/dependencies-zero-64748b.svg" alt="Zero Dependencies" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-111214?labelColor=090a0b&amp;color=2b2d30" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/bash-3.2%2B-111214?labelColor=090a0b&amp;color=2b2d30" alt="Bash 3.2+" />
+  <img src="https://img.shields.io/badge/dependencies-zero-111214?labelColor=090a0b&amp;color=2b2d30" alt="Zero Dependencies" />
 </p>
 
 <p align="center">

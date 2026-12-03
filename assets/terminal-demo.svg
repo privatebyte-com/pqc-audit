@@ -1,38 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" width="1000" height="410" role="img" aria-label="pqc-audit terminal demo">
-  <rect width="1000" height="410" rx="14" fill="#0b0d10"/>
-  <rect x="1" y="1" width="998" height="408" rx="13" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
-  <rect width="1000" height="38" rx="14" fill="#141820"/>
-  <rect y="24" width="1000" height="14" fill="#141820"/>
-  <line x1="0" y1="38" x2="1000" y2="38" stroke="#ffffff" stroke-opacity="0.08"/>
-  <circle cx="24" cy="19" r="6" fill="#ef4444" fill-opacity="0.85"/>
-  <circle cx="44" cy="19" r="6" fill="#f59e0b" fill-opacity="0.85"/>
-  <circle cx="64" cy="19" r="6" fill="#22c55e" fill-opacity="0.85"/>
-  <text x="500" y="23" text-anchor="middle" fill="#64748b" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">root@lon-kvm-01 ~ sudo ./pqc-audit.sh --print-fix</text>
-  <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">
-    <text x="28" y="72" fill="#4ade80">$</text>
-    <text x="44" y="72" fill="#f8fafc">sudo ./pqc-audit.sh --print-fix</text>
-    <text x="28" y="104" fill="#38bdf8" font-weight="700">pqc-audit v1.1.0</text>
-    <text x="172" y="104" fill="#64748b">(Post-Quantum Readiness Audit)</text>
-    <text x="28" y="126" fill="#94a3b8">Target: local host (lon-kvm-01)</text>
-    <text x="44" y="164" fill="#4ade80" font-weight="700">[PASS]</text>
-    <text x="108" y="164" fill="#e2e8f0">OpenSSH Server PQ</text>
-    <text x="304" y="164" fill="#94a3b8">sshd active KexAlgorithms includes mlkem768x25519-sha256</text>
-    <text x="44" y="190" fill="#4ade80" font-weight="700">[PASS]</text>
-    <text x="108" y="190" fill="#e2e8f0">TLS 1.3 Hybrid PQ</text>
-    <text x="304" y="190" fill="#94a3b8">local OpenSSL 3.5.0 supports NIST ML-KEM-768</text>
-    <text x="44" y="216" fill="#f87171" font-weight="700">[FAIL]</text>
-    <text x="108" y="216" fill="#e2e8f0">WireGuard 256-bit PSK</text>
-    <text x="304" y="216" fill="#fca5a5">2/2 WireGuard peer(s) have NO PresharedKey (HNDL risk)</text>
-    <text x="28" y="256" fill="#e2e8f0">Summary:</text>
-    <text x="104" y="256" fill="#4ade80">2 passed</text>
-    <text x="174" y="256" fill="#64748b">,</text>
-    <text x="188" y="256" fill="#fbbf24">0 warnings</text>
-    <text x="274" y="256" fill="#64748b">,</text>
-    <text x="288" y="256" fill="#f87171">1 failed</text>
-    <text x="28" y="294" fill="#f8fafc" font-weight="700">--- Recommended Remediation Snippets ---</text>
-    <text x="28" y="322" fill="#64748b"># [WireGuard] Add a 256-bit PresharedKey to every peer (or deploy Rosenpass):</text>
-    <text x="28" y="346" fill="#e2e8f0">wg genpsk &gt; /etc/wireguard/peer.psk &amp;&amp; chmod 600 /etc/wireguard/peer.psk</text>
-    <text x="28" y="370" fill="#64748b"># Paste PresharedKey = &lt;key&gt; into BOTH server and client [Peer] blocks, then:</text>
-    <text x="28" y="392" fill="#e2e8f0">wg syncconf wg0 &lt;(wg-quick strip wg0)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 412" width="1000" height="412" role="img" aria-label="pqc-audit terminal demo">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131517"/>
+      <stop offset="100%" stop-color="#090a0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="412" rx="12" fill="url(#tbg)"/>
+  <rect x="1" y="1" width="998" height="410" rx="11" fill="none" stroke="#3b3e43"/>
+  <rect width="1000" height="40" rx="12" fill="#111214"/>
+  <rect y="26" width="1000" height="14" fill="#111214"/>
+  <line x1="0" y1="40" x2="1000" y2="40" stroke="#2b2d30"/>
+  <circle cx="24" cy="20" r="4" fill="#64686e"/>
+  <circle cx="39" cy="20" r="4" fill="#64686e"/>
+  <circle cx="54" cy="20" r="4" fill="#64686e"/>
+  <text x="500" y="24" text-anchor="middle" fill="#a1a4a9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11.5">root@lon-kvm-01 ~ sudo ./pqc-audit.sh --print-fix</text>
+  <text x="972" y="24" text-anchor="end" fill="#64686e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11">MIT · READ-ONLY</text>
+  <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13.5">
+    <text x="28" y="76" fill="#a1a4a9">$</text>
+    <text x="44" y="76" fill="#f6f7f9">sudo ./pqc-audit.sh --print-fix</text>
+    <text x="28" y="108" fill="#eeeff0" font-weight="600">pqc-audit v1.1.0</text>
+    <text x="168" y="108" fill="#64686e">(Post-Quantum Readiness Audit)</text>
+    <text x="28" y="130" fill="#a1a4a9">Target: local host (lon-kvm-01)</text>
+    <text x="44" y="168" fill="#4ade80" font-weight="600">[PASS]</text>
+    <text x="108" y="168" fill="#eeeff0">OpenSSH Server PQ</text>
+    <text x="304" y="168" fill="#a1a4a9">sshd active KexAlgorithms includes mlkem768x25519-sha256</text>
+    <text x="44" y="194" fill="#4ade80" font-weight="600">[PASS]</text>
+    <text x="108" y="194" fill="#eeeff0">TLS 1.3 Hybrid PQ</text>
+    <text x="304" y="194" fill="#a1a4a9">local OpenSSL 3.5.0 supports NIST ML-KEM-768</text>
+    <text x="44" y="220" fill="#f87171" font-weight="600">[FAIL]</text>
+    <text x="108" y="220" fill="#eeeff0">WireGuard 256-bit PSK</text>
+    <text x="304" y="220" fill="#d6d8dc">2/2 WireGuard peer(s) have NO PresharedKey (HNDL risk)</text>
+    <line x1="28" y1="242" x2="972" y2="242" stroke="#2b2d30"/>
+    <text x="28" y="266" fill="#a1a4a9">Summary:</text>
+    <text x="102" y="266" fill="#4ade80">2 passed</text>
+    <text x="172" y="266" fill="#64686e">·</text>
+    <text x="188" y="266" fill="#a1a4a9">0 warnings</text>
+    <text x="278" y="266" fill="#64686e">·</text>
+    <text x="294" y="266" fill="#f87171">1 failed</text>
+    <text x="28" y="302" fill="#eeeff0" font-weight="600">--- Recommended Remediation Snippets ---</text>
+    <text x="28" y="328" fill="#64686e"># [WireGuard] Add a 256-bit PresharedKey to every peer (or deploy Rosenpass):</text>
+    <text x="28" y="350" fill="#d6d8dc">wg genpsk &gt; /etc/wireguard/peer.psk &amp;&amp; chmod 600 /etc/wireguard/peer.psk</text>
+    <text x="28" y="372" fill="#64686e"># Paste PresharedKey = &lt;key&gt; into BOTH server and client [Peer] blocks, then:</text>
+    <text x="28" y="394" fill="#d6d8dc">wg syncconf wg0 &lt;(wg-quick strip wg0)</text>
   </g>
 </svg>
