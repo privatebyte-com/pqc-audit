@@ -101,6 +101,10 @@ sudo ./pqc-audit.sh --print-fix
 ## Related Resources
 
 - Browser-native WireGuard 256-bit PSK generator & hardening workbench: [privatebyte.com/post-quantum-checker](https://privatebyte.com/post-quantum-checker)
+- Post-Quantum Ready Linux KVM VPS ($5.99/mo, Zero PQ Tax): [privatebyte.com/post-quantum-vps](https://privatebyte.com/post-quantum-vps)
+- Open Infrastructure Benchmarks Hub (3-POP Throughput, RTT & TCO): [privatebyte.com/benchmarks](https://privatebyte.com/benchmarks)
+- Compare PrivateByte vs 18 Cloud, Proxy & Tunnel Incumbents: [privatebyte.com/compare](https://privatebyte.com/compare)
+- KVM VPS & Post-Quantum Buyer Q&A Glossary: [privatebyte.com/glossary/kvm-vps](https://privatebyte.com/glossary/kvm-vps)
 - WireGuard v2 & immediate PSK / Rosenpass hardening guide: [privatebyte.com/blog/wireguard-v2-post-quantum](https://privatebyte.com/blog/wireguard-v2-post-quantum)
 - OpenSSH `mlkem768` & Nginx `X25519MLKEM768` VPS migration guide: [privatebyte.com/blog/post-quantum-ssh-tls-vps-guide](https://privatebyte.com/blog/post-quantum-ssh-tls-vps-guide)
 
